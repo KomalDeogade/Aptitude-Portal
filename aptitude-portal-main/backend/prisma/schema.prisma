@@ -1,0 +1,176 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id        String   @id @default(uuid())
+  name      String
+  type      OrgType
+  createdAt DateTime @default(now())
+  College   College?
+  tests     Test[]
+  users     User[]
+}
+
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  password     String
+  role         UserRole
+  orgId        String?
+  branchId     String?
+  createdAt    DateTime      @default(now())
+  students     Student?
+  testsCreated Test[]
+  organization Organization? @relation(fields: [orgId], references: [id])
+}
+
+model College {
+  id            String       @id @default(uuid())
+  orgId         String       @unique
+  collegeName   String
+  collegeType   CollegeType
+  address       String
+  contactPerson String
+  contactEmail  String
+  mobile        String
+  maxStudents   Int
+  isApproved    Boolean      @default(false)
+  createdAt     DateTime     @default(now())
+  Organization  Organization @relation(fields: [orgId], references: [id])
+  departments   Department[]
+  students      Student[]
+
+  @@index([orgId])
+}
+
+model Department {
+  id        String    @id @default(uuid())
+  name      String
+  collegeId String
+  createdAt DateTime  @default(now())
+  college   College   @relation(fields: [collegeId], references: [id])
+  students  Student[]
+
+  @@unique([name, collegeId])
+  @@index([collegeId])
+}
+
+model Student {
+  id           String     @id @default(uuid())
+  rollNo       String
+  year         Int
+  userId       String     @unique
+  collegeId    String
+  departmentId String
+  createdAt    DateTime   @default(now())
+  college      College    @relation(fields: [collegeId], references: [id])
+  department   Department @relation(fields: [departmentId], references: [id])
+  user         User       @relation(fields: [userId], references: [id])
+
+  @@unique([rollNo, collegeId])
+  @@index([collegeId])
+  @@index([departmentId])
+}
+
+model Test {
+  id                    String        @id @default(uuid())
+  name                  String
+  description           String?
+  type                  TestType
+  duration              Int
+  status                TestStatus    @default(DRAFT)
+  showResultImmediately Boolean       @default(false)
+  proctoringEnabled     Boolean       @default(false)
+  eligibilityCriteria   Json?
+  proctoringConfig      Json?
+  createdById           String
+  organizationId        String?
+  createdAt             DateTime      @default(now())
+  questions             Question[]
+  createdBy             User          @relation(fields: [createdById], references: [id])
+  organization          Organization? @relation(fields: [organizationId], references: [id])
+  sections              TestSection[]
+}
+
+model TestSection {
+  id        String     @id @default(uuid())
+  name      String
+  timeLimit Int
+  testId    String
+  createdAt DateTime   @default(now())
+  questions Question[]
+  test      Test       @relation(fields: [testId], references: [id])
+}
+
+model Question {
+  id               String          @id @default(uuid())
+  testId           String
+  sectionId        String?
+  type             QuestionType
+  difficulty       DifficultyLevel
+  title            String
+  description      String?
+  options          Json?
+  correctAnswer    Json?
+  evaluationConfig Json?
+  marks            Int
+  timeLimitSec     Int?
+  order            Int
+  explanation      String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  section          TestSection?    @relation(fields: [sectionId], references: [id])
+  test             Test            @relation(fields: [testId], references: [id])
+
+  @@index([testId])
+  @@index([sectionId])
+}
+
+enum OrgType {
+  COLLEGE
+  COMPANY
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  COLLEGE_ADMIN
+  COMPANY_ADMIN
+  STUDENT
+}
+
+enum CollegeType {
+  ENGINEERING
+  DEGREE
+  POLYTECHNIC
+  OTHER
+}
+
+enum TestType {
+  APTITUDE
+  CODING
+  MIXED
+}
+
+enum TestStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum QuestionType {
+  MCQ
+  CODING
+  APTITUDE
+}
+
+enum DifficultyLevel {
+  EASY
+  MEDIUM
+  HARD
+}
